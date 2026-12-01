@@ -15,7 +15,20 @@ const identifierSchema = z
   .refine((v) => (v.includes("@") ? z.email().safeParse(v).success : v.replace(/\D/g, "").length >= 10), "Enter the email or mobile number on your enquiry");
 
 /** Returning parent without their link: one field, then the same OTP screen */
-export function SignInForm({ isSending, onSubmit, onNewEnquiry }: { isSending: boolean; onSubmit: (identifier: string) => void; onNewEnquiry: () => void }) {
+export function SignInForm({
+  isSending,
+  notRegistered,
+  onChange,
+  onSubmit,
+  onNewEnquiry,
+}: {
+  isSending: boolean;
+  /** No enquiry has this email: ask them to register first */
+  notRegistered: boolean;
+  onChange: () => void;
+  onSubmit: (identifier: string) => void;
+  onNewEnquiry: () => void;
+}) {
   const { register, handleSubmit, formState } = useForm({ defaultValues: { identifier: "" } });
   const error = formState.errors.identifier?.message;
 
@@ -35,10 +48,20 @@ export function SignInForm({ isSending, onSubmit, onNewEnquiry }: { isSending: b
           placeholder="you@example.com"
           aria-invalid={!!error}
           className="h-14 rounded-xl border-0 bg-card px-4 text-base text-card-foreground"
-          {...register("identifier", { validate: zodRule(identifierSchema) })}
+          {...register("identifier", { validate: zodRule(identifierSchema), onChange })}
         />
         <FieldError className="text-red-300">{error}</FieldError>
       </Field>
+
+      {notRegistered && (
+        <p role="alert" className="mt-4 rounded-xl bg-white/10 p-4 text-white">
+          <span className="block font-semibold">This email isn&apos;t registered with us.</span>
+          Please register first.{" "}
+          <button type="button" onClick={onNewEnquiry} className="font-semibold underline underline-offset-4 hover:no-underline">
+            Register now
+          </button>
+        </p>
+      )}
 
       <Button type="submit" size="lg" className="mt-8 h-14 rounded-xl text-lg font-semibold" disabled={isSending}>
         {isSending && <Loader2Icon className="animate-spin" />}
