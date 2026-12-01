@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { SESSION_KEY, api, hasSession } from "@/lib/api";
+import { site } from "@/lib/site";
 import { useAuthStore } from "@/store/auth.store";
 import {
   leadSchema,
@@ -45,14 +46,14 @@ export function useMe() {
   return useQuery<Lead>({ ...meQuery, enabled: hasSession() });
 }
 
-/** Portal guard: no session, or an expired one, goes back to /login */
+/** Portal guard: no session, or an expired one, goes to /sign-in (which links to a new enquiry) */
 export function useRequireSession() {
   const router = useRouter();
   const me = useMe();
   const signedOut = !hasSession() || me.isError;
 
   useEffect(() => {
-    if (signedOut) router.replace("/login");
+    if (signedOut) router.replace(site.routes.signIn);
   }, [signedOut, router]);
 
   return me;
@@ -72,9 +73,14 @@ export function useSendOtp() {
       api
         .post("/admission/otp/send/", { access_token: accessToken, identifier })
         .then((r) => otpSentSchema.parse(r.data)),
-    onError: (error) => toast.error(error.message),
+    // An unregistered sign-in email is shown on the form itself, with a way to register
+    onError: (error) => !isNotRegistered(error) && toast.error(error.message),
   });
 }
+
+/** otp/send for a sign-in email no enquiry has */
+export const isNotRegistered = (error: Error | null) =>
+  (error?.cause as { response?: { data?: { code?: string } } } | undefined)?.response?.data?.code === "not_registered";
 
 export function useVerifyOtp() {
   const router = useRouter();
@@ -108,6 +114,6 @@ export function useLogout() {
     localStorage.removeItem(SESSION_KEY);
     clearUser();
     queryClient.clear();
-    router.replace("/login");
+    router.replace(site.routes.signIn);
   };
 }

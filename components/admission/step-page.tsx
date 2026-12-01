@@ -54,7 +54,11 @@ export function StepPage({ number }: { number: number }) {
           </p>
           <h1 className="mt-1 text-3xl font-bold tracking-tight">{step.title}</h1>
         </div>
-        <Badge variant={STATE_BADGE[state].variant} className={STATE_BADGE[state].className}>{STATE_BADGE[state].label}</Badge>
+        {step.number === 2 && state !== "done" && admission.child?.admission_closed ? (
+          <Badge variant="secondary">Admissions closed</Badge>
+        ) : (
+          <Badge variant={STATE_BADGE[state].variant} className={STATE_BADGE[state].className}>{STATE_BADGE[state].label}</Badge>
+        )}
       </div>
 
       <div className="mt-6 flex flex-col overflow-clip max-sm:-mx-4 sm:rounded-2xl sm:bg-card sm:ring-1 sm:ring-foreground/5">

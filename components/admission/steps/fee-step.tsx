@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
-import { CalendarXIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, CopyIcon, DownloadIcon, Loader2Icon, UploadIcon } from "lucide-react";
+import { CalendarDaysIcon, CalendarXIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, CopyIcon, DownloadIcon, Loader2Icon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { feeNote, formatCurrency } from "@/lib/format";
 import { JOURNEY_STEPS } from "@/lib/journey";
@@ -72,7 +72,9 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
   const amount = paid?.amount ?? checking?.amount ?? group?.total;
   const registrationPaid = child.payments.find((p) => p.kind === "registration" && p.status === "success");
   const following = JOURNEY_STEPS[step.number];
-  const due = !paid && !checking && !confirming && !!group?.items.length;
+  // Admissions closed for the year: no application fee, whatever the slots (an earlier payment still shows)
+  const closed = kind === "registration" && child.admission_closed;
+  const due = !paid && !checking && !confirming && !closed && !!group?.items.length;
   // The application fee only unlocks visit booking: with every slot full (or none), don't take it yet.
   // If the slots can't be loaded, payment stays open rather than blocking the family.
   const slots = useChildSlots(child.id, kind === "registration" && due);
@@ -199,6 +201,14 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
             </>
           }
         />
+      </StepBody>
+    );
+
+  // Admissions closed for this academic year
+  if (closed)
+    return (
+      <StepBody className="max-sm:px-4">
+        <AdmissionsClosed year={child.academic_year_name} campus={admission.campus} />
       </StepBody>
     );
 
@@ -347,6 +357,42 @@ function Split({ main, side }: { main: React.ReactNode; side: React.ReactNode })
     <div className="grid items-start gap-8 @3xl:grid-cols-2 @3xl:gap-12">
       <div className="space-y-6">{main}</div>
       <div className="space-y-6 @3xl:pt-4">{side}</div>
+    </div>
+  );
+}
+
+// "2027-2028" → "2027–28"
+const shortYear = (name: string | null) => {
+  const [from, to] = (name ?? "").split(/[-–]/);
+  return to ? `${from}–${to.slice(-2)}` : (name ?? "this year");
+};
+
+/** Step 2 when the year's admissions are closed: no payment, a way back and a way to reach admissions */
+function AdmissionsClosed({ year, campus }: { year: string | null; campus: string }) {
+  const label = shortYear(year);
+  return (
+    <div className="mx-auto max-w-3xl rounded-2xl border bg-card px-6 py-10 text-center sm:px-12">
+      <CalendarDaysIcon className="mx-auto size-14 text-navy-ink" strokeWidth={1.5} />
+      <h2 className="mt-6 text-3xl font-bold tracking-tight text-navy-ink text-balance sm:text-4xl">Admissions for {label} are closed.</h2>
+      <p className="mx-auto mt-4 max-w-2xl text-muted-foreground sm:text-lg">
+        Thank you for your interest in {campus || site.school}. Admissions for the {label} academic year are now closed. Your application details have been
+        received, but we are unable to proceed with the application at this time.
+      </p>
+      <div className="mx-auto mt-8 max-w-2xl border-t pt-8">
+        <p className="font-bold">No payment is required.</p>
+        <p className="mt-1 text-muted-foreground">For further information, please contact our admissions team.</p>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <Link href="/" className={PRIMARY}>
+            Back to your journey
+          </Link>
+          <a
+            href={`tel:${site.helpLine}`}
+            className="flex h-12 items-center justify-center rounded-xl border-2 border-primary px-5 text-base font-bold text-navy-ink transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          >
+            Contact admissions
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

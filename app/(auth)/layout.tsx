@@ -7,7 +7,10 @@ export default function AuthLayout({ children }: LayoutProps<"/">) {
     <main className="grid min-h-dvh lg:grid-cols-2">
       <SchoolPanel />
 
-      <section className="flex flex-col bg-navy px-6 py-10 text-white sm:px-10 lg:px-20 lg:py-16 xl:px-24">
+      {/* On the navy panel the primary colour goes a deep navy, so buttons stay dark but stand apart from it; dialogs portal out of it */}
+      <section
+        className="flex flex-col bg-navy px-6 py-10 text-white [--primary-foreground:#ffffff] [--primary:#0f2438] [--ring:#ffffff] sm:px-10 lg:px-20 lg:py-16 xl:px-24"
+      >
         <div className="mx-auto flex w-full max-w-xl flex-1 flex-col">
           <p className="border-b border-maroon pb-5 text-sm font-semibold tracking-[0.25em] uppercase">
             Admissions portal

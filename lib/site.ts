@@ -3,6 +3,8 @@ export const site = {
   helpLine: "18001027333",
   routes: {
     login: "/login",
+    /** Returning parents: sign in by the email on their enquiry */
+    signIn: "/sign-in",
   },
   /** Where families sign in to Atlas once their accounts exist (step 11) */
   atlasUrl: process.env.NEXT_PUBLIC_ATLAS_URL ?? "https://app.myatlasedu.ai",

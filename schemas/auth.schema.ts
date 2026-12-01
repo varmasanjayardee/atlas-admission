@@ -232,6 +232,8 @@ export const childSchema = z.object({
   needs_aptitude_test: z.boolean().default(true),
   /** Year 6 to 12 only: steps 10-11 (Atlas account). False finishes the journey at step 9 (current_step jumps to 11) */
   needs_atlas_account: z.boolean().default(true),
+  /** The academic year's admissions are closed: the form stays open, the application fee (step 2) isn't taken */
+  admission_closed: z.boolean().default(false),
   /**
    * Step 6 review: pending = in review, waitlisted, offered = accepted, rejected, not_offered.
    * Step 7 answer: declined, or withdrawn when the offer expired.

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useSendOtp } from "@/services/auth.service";
+import { isNotRegistered, useSendOtp } from "@/services/auth.service";
 import type { OtpChannel } from "@/schemas/auth.schema";
 
 export interface OtpTarget {
@@ -21,6 +21,9 @@ export function useOtpFlow() {
   return {
     target,
     isSending: sendOtp.isPending,
+    /** The sign-in email has no enquiry: the form asks them to register first */
+    notRegistered: isNotRegistered(sendOtp.error),
+    clearError: () => sendOtp.reset(),
     // The server decides where the code goes; `channel` (the lead's otp_channel) is for display
     send: (accessToken: string, channel: OtpChannel) =>
       sendOtp.mutate(

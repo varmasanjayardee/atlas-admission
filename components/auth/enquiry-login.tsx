@@ -10,23 +10,23 @@ import { EnquiryOverview, NextSteps } from "@/components/auth/enquiry-summary";
 import { OtpDialog } from "@/components/auth/otp-dialog";
 import { useOtpFlow } from "@/hooks/use-otp-flow";
 import { maskEmail, maskPhone } from "@/lib/format";
+import { site } from "@/lib/site";
 import type { Lead } from "@/schemas/auth.schema";
 import { useMe } from "@/services/auth.service";
 import { useLead } from "@/services/enquiry.service";
 
 /**
- * The only sign-in page.
+ * Both auth pages.
  * - /login?user=<access_token> (from the enquiry email): show the enquiry, verify the number on file.
  * - /login, or a dead link: capture a new enquiry, then verify that number.
+ * - /sign-in (`signIn`): a returning parent signs in by the email on their enquiry.
  */
-export function EnquiryLogin({ token: linkToken }: { token?: string }) {
+export function EnquiryLogin({ token: linkToken, signIn = false }: { token?: string; signIn?: boolean }) {
   const [token, setToken] = useState(linkToken);
   const { data: lead, isLoading, isError } = useLead(token);
   const otp = useOtpFlow();
   const router = useRouter();
   const { data: me } = useMe();
-  // No link: a new enquiry, or a returning parent signing in by email or mobile
-  const [signingIn, setSigningIn] = useState(false);
 
   // Already verified on this device: skip the OTP, unless the link is for another enquiry
   const signedIn = !!me && (!token || me.access_token === token);
@@ -91,10 +91,16 @@ export function EnquiryLogin({ token: linkToken }: { token?: string }) {
           </p>
         </div>
       ) : (
-        signingIn ? (
-          <SignInForm isSending={otp.isSending} onSubmit={otp.signIn} onNewEnquiry={() => setSigningIn(false)} />
+        signIn ? (
+          <SignInForm
+            isSending={otp.isSending}
+            notRegistered={otp.notRegistered}
+            onChange={otp.clearError}
+            onSubmit={otp.signIn}
+            onNewEnquiry={() => router.push(site.routes.login)}
+          />
         ) : (
-          <EnquiryForm linkInvalid={!!token && isError} isSendingOtp={otp.isSending} onCreated={onCreated} onSignIn={() => setSigningIn(true)} />
+          <EnquiryForm linkInvalid={!!token && isError} isSendingOtp={otp.isSending} onCreated={onCreated} onSignIn={() => router.push(site.routes.signIn)} />
         )
       )}
 
