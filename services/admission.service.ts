@@ -62,7 +62,7 @@ const campusSchema = z.array(
   z.object({
     id: z.number(),
     name: z.string(),
-    academic_years: z.array(z.object({ id: z.number(), name: z.string() })),
+    academic_years: z.array(z.object({ id: z.number(), name: z.string(), admission_open: z.boolean().default(true) })),
     grades: z.array(z.object({ value: z.string(), label: z.string() })),
   })
 );
@@ -163,6 +163,21 @@ export function useChildFees(childId: number | undefined) {
     queryFn: () => api.get(`/admission/children/${childId}/fees/`).then((r) => childFeesSchema.parse(r.data)),
     enabled: !!childId,
     retry: false,
+  });
+}
+
+/** Step 2: move the child to an academic year still open for admissions (theirs closed) */
+export function useChangeAcademicYear(childId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation<Child, Error, number>({
+    mutationFn: (academicYear) =>
+      api.post(`/admission/children/${childId}/academic-year/`, { academic_year: academicYear }).then((r) => childSchema.parse(r.data)),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: authKeys.me }),
+        queryClient.invalidateQueries({ queryKey: ["fees", childId] }),
+      ]),
   });
 }
 

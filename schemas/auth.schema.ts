@@ -153,6 +153,8 @@ export const visitSchema = z.object({
   /** QR of the gate pass code, as an SVG data URI */
   gate_pass_qr: z.string(),
   gate_pass_code: z.string(),
+  /** The campus's admission counsellor (first one if several); null if none set up */
+  counsellor: z.object({ name: z.string(), photo: z.string().nullable() }).nullable().optional(),
   rescheduled_count: z.number(),
 });
 
@@ -234,6 +236,8 @@ export const childSchema = z.object({
   needs_atlas_account: z.boolean().default(true),
   /** The academic year's admissions are closed: the form stays open, the application fee (step 2) isn't taken */
   admission_closed: z.boolean().default(false),
+  /** Step 8: the school takes the admission fee for this academic year (AcademicYear.is_admission_fee_accepted) */
+  admission_fee_accepted: z.boolean().default(true),
   /**
    * Step 6 review: pending = in review, waitlisted, offered = accepted, rejected, not_offered.
    * Step 7 answer: declined, or withdrawn when the offer expired.

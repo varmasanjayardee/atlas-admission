@@ -61,7 +61,7 @@ export function StepPage({ number }: { number: number }) {
         )}
       </div>
 
-      <div className="mt-6 flex flex-col overflow-clip max-sm:-mx-4 sm:rounded-2xl sm:bg-card sm:ring-1 sm:ring-foreground/5">
+      <div className="mt-6 flex flex-col overflow-clip rounded-2xl bg-card ring-1 ring-foreground/5">
         <StepContent key={step.number} admission={admission} step={step} state={state} goNext={goNext} page />
       </div>
     </div>

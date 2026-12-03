@@ -5,14 +5,14 @@ import { useSearchParams } from "next/navigation";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import Link from "next/link";
-import { CalendarDaysIcon, CalendarXIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, CopyIcon, DownloadIcon, Loader2Icon, UploadIcon } from "lucide-react";
+import { CalendarDaysIcon, ChevronRightIcon, CircleAlertIcon, CircleCheckIcon, ClockIcon, CopyIcon, DownloadIcon, Loader2Icon, UploadIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { feeNote, formatCurrency } from "@/lib/format";
 import { JOURNEY_STEPS } from "@/lib/journey";
 import { site } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { ChildFees, Payment } from "@/schemas/auth.schema";
-import { useChildFees, useChildSlots, useRefreshPayment, useSendReceipt, useStartPayment, type ReceiptMethod } from "@/services/admission.service";
+import { useCampuses, useChangeAcademicYear, useChildFees, useRefreshPayment, useSendReceipt, useStartPayment, type ReceiptMethod } from "@/services/admission.service";
 import { StepBody, type StepContentProps } from "./step-layout";
 
 type Kind = Payment["kind"];
@@ -72,14 +72,12 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
   const amount = paid?.amount ?? checking?.amount ?? group?.total;
   const registrationPaid = child.payments.find((p) => p.kind === "registration" && p.status === "success");
   const following = JOURNEY_STEPS[step.number];
-  // Admissions closed for the year: no application fee, whatever the slots (an earlier payment still shows)
+  // Admissions closed for the year: no application fee (an earlier payment still shows)
   const closed = kind === "registration" && child.admission_closed;
-  const due = !paid && !checking && !confirming && !closed && !!group?.items.length;
-  // The application fee only unlocks visit booking: with every slot full (or none), don't take it yet.
-  // If the slots can't be loaded, payment stays open rather than blocking the family.
-  const slots = useChildSlots(child.id, kind === "registration" && due);
-  const noSlots = kind === "registration" && !!slots.data && !slots.data.some((slot) => slot.places_left > 0);
-  const choosing = due && (kind !== "registration" || !!slots.data || slots.isError) && !noSlots;
+  // The school isn't taking payments for this year yet, steps 2 and 8 (an earlier payment still shows)
+  const onHold = !closed && !child.admission_fee_accepted;
+  const due = !paid && !checking && !confirming && !closed && !onHold && !!group?.items.length;
+  const choosing = due;
   // "Continue to payment" moves from what's due to paying it; a failed receipt goes straight back to paying
   const [paying, setPaying] = useState(false);
   const meta = [`${child.first_name} ${child.last_name}`.trim(), child.grade, shortCampus(admission.campus), child.academic_year_name].filter(Boolean).join(" · ");
@@ -207,8 +205,40 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
   // Admissions closed for this academic year
   if (closed)
     return (
-      <StepBody className="max-sm:px-4">
-        <AdmissionsClosed year={child.academic_year_name} campus={admission.campus} />
+      <StepBody className="@container max-sm:px-4">
+        <AdmissionsClosed childId={child.id} campusId={child.campus} year={child.academic_year_name} campus={admission.campus} />
+      </StepBody>
+    );
+
+  if (onHold)
+    return (
+      <StepBody className="@container max-sm:px-4">
+        <div className="mx-auto max-w-3xl py-6 text-center sm:px-12 sm:py-10">
+          <CalendarDaysIcon className="mx-auto size-14 text-navy-ink" strokeWidth={1.5} />
+          <h2 className="mt-6 text-3xl font-bold tracking-tight text-navy-ink text-balance sm:text-4xl">
+            Payments for {shortYear(child.academic_year_name)} haven&apos;t opened yet.
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground sm:text-lg">
+            Thank you for your patience. We aren&apos;t accepting the {copy.title.toLowerCase()} for the {shortYear(child.academic_year_name)} academic year just
+            yet. {kind === "registration" ? `${child.first_name}'s application is saved` : "your acceptance of the offer is saved"}, and we&apos;ll let you know
+            as soon as payments open.
+          </p>
+          <div className="mx-auto mt-8 max-w-2xl border-t pt-8">
+            <p className="font-bold">No payment is required now.</p>
+            <p className="mt-1 text-muted-foreground">For further information, please contact our admissions team.</p>
+            <div className="mx-auto mt-6 grid max-w-md gap-3 sm:grid-cols-2">
+              <Link href="/" className={PRIMARY}>
+                Back to your journey
+              </Link>
+              <a
+                href={`tel:${site.helpLine}`}
+                className="flex h-12 items-center justify-center rounded-xl border-2 border-primary px-5 text-base font-bold text-navy-ink transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                Contact admissions
+              </a>
+            </div>
+          </div>
+        </div>
       </StepBody>
     );
 
@@ -314,35 +344,25 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
               </div>
             )}
 
-            {due && noSlots ? (
-              <p className="flex items-start gap-3 rounded-2xl bg-amber-50 p-5 text-amber-900 dark:bg-amber-400/10 dark:text-amber-100" role="status">
-                <CalendarXIcon className="mt-0.5 size-5 shrink-0" />
-                <span>
-                  <span className="block font-bold">No slot available for any date</span>
-                  Every visit slot is full right now, so the application fee can&apos;t be paid yet. Please check back soon, or call {site.helpLine}.
-                </span>
-              </p>
-            ) : (
-              <div>
-                <h3 className="text-xl font-bold text-navy-ink">How it works</h3>
-                <ol className="mt-4 grid gap-5 @xl:grid-cols-2">
-                  {[
-                    ["Make your payment", "Pay by bank transfer or UPI, then upload the receipt."],
-                    ["Payment verification", "Admissions checks your receipt and confirms the payment here."],
-                  ].map(([title, detail], i) => (
-                    <li key={title} className="flex items-start gap-4">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-navy-ink tabular-nums">
-                        {String(i + 1).padStart(2, "0")}
-                      </span>
-                      <div className="pt-0.5">
-                        <p className="font-bold">{title}</p>
-                        <p className="text-sm text-muted-foreground">{detail}</p>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
+            <div>
+              <h3 className="text-xl font-bold text-navy-ink">How it works</h3>
+              <ol className="mt-4 grid gap-5 @xl:grid-cols-2">
+                {[
+                  ["Make your payment", "Pay by bank transfer or UPI, then upload the receipt."],
+                  ["Payment verification", "Admissions checks your receipt and confirms the payment here."],
+                ].map(([title, detail], i) => (
+                  <li key={title} className="flex items-start gap-4">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-navy-ink tabular-nums">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <div className="pt-0.5">
+                      <p className="font-bold">{title}</p>
+                      <p className="text-sm text-muted-foreground">{detail}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
             <div className="space-y-3 @3xl:hidden">{continueButton}</div>
           </div>
         </div>
@@ -367,22 +387,75 @@ const shortYear = (name: string | null) => {
   return to ? `${from}–${to.slice(-2)}` : (name ?? "this year");
 };
 
-/** Step 2 when the year's admissions are closed: no payment, a way back and a way to reach admissions */
-function AdmissionsClosed({ year, campus }: { year: string | null; campus: string }) {
+/** Step 2 when the year's admissions are closed: the campus's years still open to move the
+ * application to (then the fee is due for that year), else a way back and a way to reach admissions */
+function AdmissionsClosed({ childId, campusId, year, campus }: { childId: number; campusId: number | null; year: string | null; campus: string }) {
   const label = shortYear(year);
+  const campuses = useCampuses();
+  const change = useChangeAcademicYear(childId);
+  const open = campuses.data?.find((c) => c.id === campusId)?.academic_years.filter((y) => y.admission_open) ?? [];
+  const [picked, setPicked] = useState("");
+  const chosen = picked || (open[0] ? String(open[0].id) : "");
+
   return (
-    <div className="mx-auto max-w-3xl rounded-2xl border bg-card px-6 py-10 text-center sm:px-12">
+    <div className="mx-auto max-w-3xl py-6 text-center sm:px-12 sm:py-10">
       <CalendarDaysIcon className="mx-auto size-14 text-navy-ink" strokeWidth={1.5} />
       <h2 className="mt-6 text-3xl font-bold tracking-tight text-navy-ink text-balance sm:text-4xl">Admissions for {label} are closed.</h2>
       <p className="mx-auto mt-4 max-w-2xl text-muted-foreground sm:text-lg">
-        Thank you for your interest in {campus || site.school}. Admissions for the {label} academic year are now closed. Your application details have been
-        received, but we are unable to proceed with the application at this time.
+        Thank you for your interest in {campus || site.school}. Admissions for the {label} academic year are now closed
+        {open.length ? ", but you can still apply for a year that's open." : ". Your application details have been received, but we are unable to proceed at this time."}
       </p>
+
+      {campuses.isLoading ? (
+        <div className="mx-auto mt-8 h-28 max-w-md animate-pulse rounded-2xl bg-muted" />
+      ) : (
+        open.length > 0 && (
+          <form
+            className="mx-auto mt-8 max-w-2xl border-t pt-8"
+            onSubmit={(e) => {
+              e.preventDefault();
+              change.mutate(Number(chosen), { onError: (err) => toast.error(err.message) });
+            }}
+          >
+            <label htmlFor="open-year" className="block font-bold">
+              Apply for another academic year
+            </label>
+            <p className="mt-1 text-muted-foreground">Admissions are open for {open.map((y) => y.name).join(", ")}.</p>
+            <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
+              <select
+                id="open-year"
+                value={chosen}
+                onChange={(e) => setPicked(e.target.value)}
+                className="h-12 w-auto min-w-40 rounded-xl border border-input bg-card px-4 text-base font-semibold text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+              >
+                {open.map((y) => (
+                  <option key={y.id} value={y.id}>
+                    {y.name}
+                  </option>
+                ))}
+              </select>
+              <button type="submit" disabled={change.isPending} className={cn(PRIMARY, "w-auto gap-2 disabled:opacity-60")}>
+                {change.isPending && <Loader2Icon className="size-4 animate-spin" />}
+                Continue to payment
+              </button>
+            </div>
+          </form>
+        )
+      )}
+
       <div className="mx-auto mt-8 max-w-2xl border-t pt-8">
-        <p className="font-bold">No payment is required.</p>
+        <p className="font-bold">{open.length ? "Need help choosing?" : "No payment is required."}</p>
         <p className="mt-1 text-muted-foreground">For further information, please contact our admissions team.</p>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2">
-          <Link href="/" className={PRIMARY}>
+        <div className="mx-auto mt-6 grid max-w-md gap-3 sm:grid-cols-2">
+          <Link
+            href="/"
+            className={
+              // The year picker holds the main action when there is one
+              open.length
+                ? "flex h-12 items-center justify-center rounded-xl bg-muted px-5 text-base font-bold text-navy-ink transition-colors hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                : PRIMARY
+            }
+          >
             Back to your journey
           </Link>
           <a
@@ -598,3 +671,4 @@ function ManualPayment({ childId, kind, bank }: { childId: number; kind: Kind; b
     </div>
   );
 }
+

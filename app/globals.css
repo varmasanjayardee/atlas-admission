@@ -38,11 +38,10 @@
   --sidebar-accent-foreground: oklch(0.2100 0.0600 268);
   --sidebar-border: #E2E6E9;
   --sidebar-ring: var(--primary);
-  /* system fonts; only the mono one comes from next/font in app/layout.tsx */
-  /* As in the admissions designs: Arial for text, Times for the display headings */
-  --font-sans: Arial, Helvetica, "Liberation Sans", sans-serif;
+  /* Inter (next/font in app/layout.tsx) for all text, codes included; Times for the display headings */
+  --font-sans: var(--font-inter), Arial, Helvetica, sans-serif;
   --font-serif: "Times New Roman", Times, "Liberation Serif", serif;
-  --font-mono: var(--font-geist-mono), monospace;
+  --font-mono: var(--font-inter), ui-monospace, monospace;
   --radius: 0.5rem;
   --shadow-x: 0.25px;
   --shadow-y: 1px;

@@ -81,7 +81,10 @@ export function VisitDayStep({ admission, state, goNext, page }: StepContentProp
   const where = visit.campus_address || campus;
   const mapUrl = `https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: where })}`;
   const calendar = calendarUrl(`Campus visit · ${site.school}`, starts, slot.duration_minutes, where);
-  const host = slot.staff_names[0];
+  // The campus's admission counsellor, else the first staff member on the slot
+  const host = visit.counsellor?.name || slot.staff_names[0];
+  const hostPhoto = visit.counsellor?.photo;
+  const joining = slot.staff_names.filter((name) => name && name !== host);
 
   return (
     <>
@@ -130,7 +133,14 @@ export function VisitDayStep({ admission, state, goNext, page }: StepContentProp
                 <div className="p-5 sm:p-6">
                   <div className="flex items-center gap-5">
                     <span className="flex size-20 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                      {host ? <span className="text-2xl font-semibold text-navy-ink">{getInitials(host)}</span> : <UserIcon className="size-9" />}
+                      {hostPhoto ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- presigned bucket URL
+                        <img src={hostPhoto} alt="" className="size-20 rounded-full object-cover" />
+                      ) : host ? (
+                        <span className="text-2xl font-semibold text-navy-ink">{getInitials(host)}</span>
+                      ) : (
+                        <UserIcon className="size-9" />
+                      )}
                     </span>
                     <div className="min-w-0">
                       <p className="text-xs font-semibold tracking-wider text-maroon uppercase">Your admissions counsellor</p>
@@ -143,7 +153,7 @@ export function VisitDayStep({ admission, state, goNext, page }: StepContentProp
                   </blockquote>
                   <p className="mt-3 text-xs text-muted-foreground">
                     Your dedicated point of contact throughout the visit.
-                    {slot.staff_names.length > 1 && ` Also joining: ${slot.staff_names.slice(1).join(", ")}.`}
+                    {joining.length > 0 && ` Also joining: ${joining.join(", ")}.`}
                   </p>
                 </div>
               </div>
