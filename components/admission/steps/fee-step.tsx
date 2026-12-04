@@ -74,8 +74,8 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
   const following = JOURNEY_STEPS[step.number];
   // Admissions closed for the year: no application fee (an earlier payment still shows)
   const closed = kind === "registration" && child.admission_closed;
-  // The school isn't taking payments for this year yet, steps 2 and 8 (an earlier payment still shows)
-  const onHold = !closed && !child.admission_fee_accepted;
+  // Step 2 only: the school isn't taking application fees for this year yet (an earlier payment still shows)
+  const onHold = kind === "registration" && !closed && !child.admission_fee_accepted;
   const due = !paid && !checking && !confirming && !closed && !onHold && !!group?.items.length;
   const choosing = due;
   // "Continue to payment" moves from what's due to paying it; a failed receipt goes straight back to paying
@@ -220,7 +220,7 @@ export function FeeStep({ admission, step, state, goNext, kind }: StepContentPro
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-muted-foreground sm:text-lg">
             Thank you for your patience. We aren&apos;t accepting the {copy.title.toLowerCase()} for the {shortYear(child.academic_year_name)} academic year just
-            yet. {kind === "registration" ? `${child.first_name}'s application is saved` : "your acceptance of the offer is saved"}, and we&apos;ll let you know
+            yet. {child.first_name}&apos;s application is saved, and we&apos;ll let you know
             as soon as payments open.
           </p>
           <div className="mx-auto mt-8 max-w-2xl border-t pt-8">

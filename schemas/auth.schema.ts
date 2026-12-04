@@ -236,7 +236,7 @@ export const childSchema = z.object({
   needs_atlas_account: z.boolean().default(true),
   /** The academic year's admissions are closed: the form stays open, the application fee (step 2) isn't taken */
   admission_closed: z.boolean().default(false),
-  /** Step 8: the school takes the admission fee for this academic year (AcademicYear.is_admission_fee_accepted) */
+  /** Step 2: the school takes the application fee for this academic year (AcademicYear.is_admission_fee_accepted) */
   admission_fee_accepted: z.boolean().default(true),
   /**
    * Step 6 review: pending = in review, waitlisted, offered = accepted, rejected, not_offered.
